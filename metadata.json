@@ -1,0 +1,6 @@
+{
+  "name": "حسابدار همراه",
+  "description": "مدیریت ماهانه خرج و مخارج، ثبت تصویر رسید و لیست خرید ماهانه به صورت آفلاین با همگام‌سازی اختیاری گوگل",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

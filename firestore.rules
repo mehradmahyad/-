@@ -1,0 +1,229 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidYearMonth(ym) {
+      return ym is string && ym.size() == 7 && ym.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+               'userId',
+               'title',
+               'amount',
+               'category',
+               'jalaliYearMonth',
+               'jalaliDay',
+               'expenseTimestampMillis',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId',
+               'title',
+               'note',
+               'amount',
+               'category',
+               'jalaliYearMonth',
+               'jalaliDay',
+               'expenseTimestampMillis',
+               'receiptFileName',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             data.amount is int &&
+             data.amount > 0 &&
+             data.amount <= 10000000000 &&
+             data.category is string &&
+             data.category in [
+               'FOOD',
+               'GROCERY',
+               'TRANSPORT',
+               'HOME_BILLS',
+               'HEALTH',
+               'SHOPPING',
+               'ENTERTAINMENT',
+               'EDUCATION',
+               'OTHER'
+             ] &&
+             isValidYearMonth(data.jalaliYearMonth) &&
+             data.jalaliDay is int &&
+             data.jalaliDay >= 1 &&
+             data.jalaliDay <= 31 &&
+             data.expenseTimestampMillis is int &&
+             data.expenseTimestampMillis > 0 &&
+             (!('receiptFileName' in data) || (data.receiptFileName is string && data.receiptFileName.size() >= 1 && data.receiptFileName.size() <= 128)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMonthlyBudget(data) {
+      return data.keys().hasAll([
+               'userId',
+               'jalaliYearMonth',
+               'limitAmount',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId',
+               'jalaliYearMonth',
+               'limitAmount',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             isValidYearMonth(data.jalaliYearMonth) &&
+             data.limitAmount is int &&
+             data.limitAmount >= 0 &&
+             data.limitAmount <= 100000000000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidShoppingItem(data) {
+      return data.keys().hasAll([
+               'userId',
+               'jalaliYearMonth',
+               'name',
+               'estimatedPrice',
+               'bought',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId',
+               'jalaliYearMonth',
+               'name',
+               'estimatedPrice',
+               'bought',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             isValidYearMonth(data.jalaliYearMonth) &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 120 &&
+             data.estimatedPrice is int &&
+             data.estimatedPrice >= 0 &&
+             data.estimatedPrice <= 10000000000 &&
+             data.bought is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/expenses/{expenseId} {
+      allow get: if isOwner(userId) && isValidId(expenseId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(expenseId) &&
+                       incoming().userId == userId &&
+                       isValidExpense(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(expenseId) &&
+                       isValidExpense(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title',
+                         'note',
+                         'amount',
+                         'category',
+                         'jalaliYearMonth',
+                         'jalaliDay',
+                         'expenseTimestampMillis',
+                         'receiptFileName',
+                         'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(expenseId);
+    }
+
+    match /users/{userId}/budgets/{budgetId} {
+      allow get: if isOwner(userId) && isValidId(budgetId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidYearMonth(budgetId) &&
+                       incoming().jalaliYearMonth == budgetId &&
+                       incoming().userId == userId &&
+                       isValidMonthlyBudget(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidYearMonth(budgetId) &&
+                       isValidMonthlyBudget(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().jalaliYearMonth == existing().jalaliYearMonth &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'limitAmount',
+                         'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(budgetId);
+    }
+
+    match /users/{userId}/shopping_items/{itemId} {
+      allow get: if isOwner(userId) && isValidId(itemId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       incoming().userId == userId &&
+                       isValidShoppingItem(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(itemId) &&
+                       isValidShoppingItem(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name',
+                         'estimatedPrice',
+                         'bought',
+                         'jalaliYearMonth',
+                         'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(itemId);
+    }
+  }
+}

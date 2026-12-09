@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">حسابدار همراه</string>
+    <string name="app_subtitle">مدیریت ماهانه خرج، رسیدها و لیست خرید</string>
+    <string name="sign_in_with_google">اتصال حساب گوگل</string>
+    <string name="sign_out">خروج از حساب گوگل</string>
+    <string name="tab_expenses">مخارج و رسیدها</string>
+    <string name="tab_shopping">لیست خرید ماه</string>
+    <string name="add_expense">ثبت هزینه و رسید جدید</string>
+    <string name="edit_expense">ویرایش هزینه</string>
+    <string name="toman_unit">تومان</string>
+    <string name="empty_expenses_title">هنوز هزینه‌ای در این ماه ثبت نشده</string>
+    <string name="empty_expenses_subtitle">با دکمه «ثبت هزینه و رسید جدید» اولین خرج این ماه را همراه با عکس رسید دلخواه اضافه کن.</string>
+    <string name="empty_shopping_title">لیست خرید این ماه خالی است</string>
+    <string name="empty_shopping_subtitle">اقلام مورد نیازت را بالا بنویس تا خریدهایت را مدیریت کنی و با یک لمس به هزینه تبدیل کنی.</string>
+</resources>
